@@ -1,40 +1,45 @@
 // Funniest Error Message for Real Life Wins
-// Writes one single-sentence error message for an everyday human problem
-// to $MAKEFUN_OUTPUT_DIR/entry.txt (default /output), then self-checks the
-// entry against the sealed gate (1-180 UTF-8 chars, not only whitespace)
-// and the competition rules (one sentence, at most 25 words).
+// Writes one single-sentence error message to $MAKEFUN_OUTPUT_DIR/entry.txt.
+
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const MESSAGE =
-  "ERR_SOCK_404: one sock from the pair you washed at 7 a.m. is missing, and the dryer refuses to comment.";
+const message =
+  "ERR_KEY_NOT_FOUND: Keys found in the pocket you checked 6 times, moments after the locksmith quoted $180.";
 
-function selfCheck(text: string): void {
-  const chars = [...text].length;
-  if (chars < 1 || chars > 180) {
-    throw new Error(`gate failed: entry is ${chars} chars, must be 1-180`);
-  }
-  if (text.trim().length === 0) {
-    throw new Error("gate failed: entry is only whitespace");
-  }
-  const words = text.trim().split(/\s+/).length;
-  if (words > 25) {
-    throw new Error(`rule failed: entry is ${words} words, max 25`);
-  }
-  // One sentence: no sentence-ending punctuation followed by a capital
-  // (so abbreviations such as "a.m." do not count as sentence breaks),
-  // and the text ends with a single terminal period.
-  const body = text.trim().replace(/\.$/, "");
-  if (/[.!?]\s+[A-Z]/.test(body)) {
-    throw new Error("rule failed: entry is more than one sentence");
-  }
-  if (!/\.$/.test(text.trim())) {
-    throw new Error("rule failed: entry does not end with a period");
-  }
-  console.log(`self-check ok: ${chars} chars, ${words} words, one sentence`);
+// Gate self-checks, mirroring the sealed scorer and the task spec.
+// Count Unicode code points, not UTF-16 code units, so the character
+// count matches the 1-180 character gate for any text.
+const charCount = [...message].length;
+if (message.trim().length === 0) {
+  throw new Error("entry must not be only whitespace");
+}
+if (charCount < 1 || charCount > 180) {
+  throw new Error(`entry must be 1-180 characters, got ${charCount}`);
+}
+if (/[\r\n]/.test(message)) {
+  throw new Error("entry must be a single line");
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, "entry.txt"), MESSAGE, "utf8");
-selfCheck(MESSAGE);
+// A realistic, deadpan error code up front, e.g. ERR_KEY_NOT_FOUND:
+if (!/^ERR_[A-Z0-9_]+: /.test(message)) {
+  throw new Error("entry must start with an ERR_...: error code");
+}
+
+// At most 25 words.
+const words = message.trim().split(/\s+/);
+if (words.length > 25) {
+  throw new Error(`entry must be at most 25 words, got ${words.length}`);
+}
+
+// Single sentence: exactly one sentence-ending punctuation mark, at the end.
+const sentenceEnders = message.match(/[.!?]/g) ?? [];
+if (sentenceEnders.length !== 1 || !/[.!?]$/.test(message)) {
+  throw new Error("entry must be a single sentence");
+}
+
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+mkdirSync(outputDir, { recursive: true });
+writeFileSync(join(outputDir, "entry.txt"), message, "utf8");
+
+console.log(`wrote entry.txt (${charCount} characters, ${words.length} words)`);
